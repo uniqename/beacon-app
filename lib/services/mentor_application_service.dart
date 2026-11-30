@@ -1,5 +1,3 @@
-import 'dart:developer' as developer;
-import 'dart:typed_data';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
@@ -7,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 /// One SheBelongs mentor application, as stored in public.mentor_applications.
 class MentorApplication {
   final String id;
+  final String? applicantCode;
   final DateTime createdAt;
   final String source; // website | app | paper
   final String status; // submitted | in_review | interview | approved | declined | withdrawn
@@ -20,15 +19,13 @@ class MentorApplication {
   final bool canCommitOneYear;
   final String? experience;
   final String? motivation;
-  final String? referenceName;
-  final String? referenceContact;
   final bool agreedBackgroundCheck;
   final bool agreedCodeOfConduct;
-  final String? paperImagePath;
   final String? adminNotes;
 
   const MentorApplication({
     required this.id,
+    this.applicantCode,
     required this.createdAt,
     required this.source,
     required this.status,
@@ -42,16 +39,14 @@ class MentorApplication {
     required this.canCommitOneYear,
     this.experience,
     this.motivation,
-    this.referenceName,
-    this.referenceContact,
     required this.agreedBackgroundCheck,
     required this.agreedCodeOfConduct,
-    this.paperImagePath,
     this.adminNotes,
   });
 
   factory MentorApplication.fromMap(Map<String, dynamic> m) => MentorApplication(
         id: m['id'] as String,
+        applicantCode: m['applicant_code'] as String?,
         createdAt: DateTime.parse(m['created_at'] as String).toLocal(),
         source: (m['source'] as String?) ?? 'website',
         status: (m['status'] as String?) ?? 'submitted',
@@ -65,11 +60,8 @@ class MentorApplication {
         canCommitOneYear: (m['can_commit_one_year'] as bool?) ?? false,
         experience: m['experience'] as String?,
         motivation: m['motivation'] as String?,
-        referenceName: m['reference_name'] as String?,
-        referenceContact: m['reference_contact'] as String?,
         agreedBackgroundCheck: (m['agreed_background_check'] as bool?) ?? false,
         agreedCodeOfConduct: (m['agreed_code_of_conduct'] as bool?) ?? false,
-        paperImagePath: m['paper_image_path'] as String?,
         adminNotes: m['admin_notes'] as String?,
       );
 }
@@ -79,7 +71,6 @@ class MentorApplication {
 /// the database enforces this, so this service only has to make the calls.
 class MentorApplicationService {
   static const String table = 'mentor_applications';
-  static const String paperBucket = 'mentor-paper-forms';
 
   static const statuses = [
     'submitted',
@@ -164,26 +155,5 @@ class MentorApplicationService {
       'status': 'submitted',
       'reviewed_by': signedInEmail,
     });
-  }
-
-  /// Uploads a photo of a paper form to the private bucket. Returns the storage path.
-  static Future<String> uploadPaperPhoto(Uint8List bytes, {String extension = 'jpg'}) async {
-    final stamp = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final path = 'paper/$stamp.$extension';
-    final client = await _client();
-    await client.storage.from(paperBucket).uploadBinary(
-          path,
-          bytes,
-          fileOptions: sb.FileOptions(contentType: 'image/$extension', upsert: false),
-        );
-    return path;
-  }
-
-  /// Short-lived link to view a stored paper photo (one hour).
-  static Future<String> paperPhotoUrl(String path) async {
-    final client = await _client();
-    final url = await client.storage.from(paperBucket).createSignedUrl(path, 3600);
-    developer.log('Created signed URL for paper photo');
-    return url;
   }
 }

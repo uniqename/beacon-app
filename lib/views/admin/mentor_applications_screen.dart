@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../services/mentor_application_service.dart';
 
 const _orange = Color(0xFFF0562D);
@@ -199,10 +198,10 @@ class _MentorApplicationsScreenState extends State<MentorApplicationsScreen> {
                       itemBuilder: (context, i) {
                         final a = _items[i];
                         return ListTile(
-                          title: Text(a.fullName),
+                          title: Text(a.applicantCode ?? 'No code'),
                           subtitle: Text(
                             '${a.status.replaceAll('_', ' ')} · ${a.source} · '
-                            '${a.county ?? a.city ?? ''} · ${_date(a.createdAt)}',
+                            '${a.county ?? ''} · ${_date(a.createdAt)}',
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {
@@ -257,32 +256,12 @@ class _MentorApplicationDetailScreenState extends State<MentorApplicationDetailS
     }
   }
 
-  Future<void> _viewPaper(String path) async {
-    try {
-      final url = await MentorApplicationService.paperPhotoUrl(path);
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => Dialog(
-          child: InteractiveViewer(child: Image.network(url, errorBuilder: (_, __, ___) => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Could not load the photo.'),
-              ))),
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the paper photo.')));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final a = widget.application;
     return Scaffold(
         appBar: AppBar(
-          title: Text(a.fullName),
+          title: Text(a.applicantCode ?? 'Application'),
           backgroundColor: _orange,
           foregroundColor: Colors.white,
         ),
@@ -291,6 +270,7 @@ class _MentorApplicationDetailScreenState extends State<MentorApplicationDetailS
           children: [
             _row('Source', a.source),
             _row('Submitted', _date(a.createdAt)),
+            _row('Name', a.fullName),
             _row('Email', a.email),
             _row('Phone', a.phone),
             _row('City', a.city),
@@ -302,16 +282,6 @@ class _MentorApplicationDetailScreenState extends State<MentorApplicationDetailS
             _row('Code of conduct agreed', a.agreedCodeOfConduct ? 'Yes' : 'No'),
             _row('Experience', a.experience),
             _row('Motivation', a.motivation),
-            _row('Reference', a.referenceName),
-            _row('Reference contact', a.referenceContact),
-            if (a.paperImagePath != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('View paper photo'),
-                onPressed: () => _viewPaper(a.paperImagePath!),
-              ),
-            ],
             const Divider(height: 32),
             DropdownButtonFormField<String>(
               initialValue: _status,
@@ -371,28 +341,20 @@ class _PaperApplicationScreenState extends State<PaperApplicationScreen> {
   final _city = TextEditingController();
   final _experience = TextEditingController();
   final _motivation = TextEditingController();
-  final _refName = TextEditingController();
-  final _refContact = TextEditingController();
   String? _county;
   String _availability = 'Weekdays';
   bool _age21 = false;
   bool _oneYear = false;
   bool _background = false;
   bool _conduct = false;
-  XFile? _photo;
   bool _saving = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _phone, _city, _experience, _motivation, _refName, _refContact]) {
+    for (final c in [_name, _email, _phone, _city, _experience, _motivation]) {
       c.dispose();
     }
     super.dispose();
-  }
-
-  Future<void> _pickPhoto() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (picked != null) setState(() => _photo = picked);
   }
 
   Future<void> _save() async {
@@ -405,12 +367,6 @@ class _PaperApplicationScreenState extends State<PaperApplicationScreen> {
     }
     setState(() => _saving = true);
     try {
-      String? photoPath;
-      if (_photo != null) {
-        final bytes = await _photo!.readAsBytes();
-        final ext = _photo!.name.contains('.') ? _photo!.name.split('.').last.toLowerCase() : 'jpg';
-        photoPath = await MentorApplicationService.uploadPaperPhoto(bytes, extension: ext);
-      }
       await MentorApplicationService.addPaperApplication({
         'full_name': _name.text.trim(),
         'email': _email.text.trim(),
@@ -422,11 +378,8 @@ class _PaperApplicationScreenState extends State<PaperApplicationScreen> {
         'can_commit_one_year': _oneYear,
         'experience': _experience.text.trim().isEmpty ? null : _experience.text.trim(),
         'motivation': _motivation.text.trim().isEmpty ? null : _motivation.text.trim(),
-        'reference_name': _refName.text.trim().isEmpty ? null : _refName.text.trim(),
-        'reference_contact': _refContact.text.trim().isEmpty ? null : _refContact.text.trim(),
         'agreed_background_check': _background,
         'agreed_code_of_conduct': _conduct,
-        'paper_image_path': photoPath,
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -464,12 +417,11 @@ class _PaperApplicationScreenState extends State<PaperApplicationScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.photo_library_outlined),
-              label: Text(_photo == null ? 'Attach photo of the paper form' : 'Photo attached: ${_photo!.name}'),
-              onPressed: _pickPhoto,
+            const Text(
+              'Copy only what the coordinator needs. Keep the paper form and consent forms in the secure drive.',
+              style: TextStyle(color: Colors.grey),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _field(_name, 'Full name', required: true),
             _field(_email, 'Email', required: true, type: TextInputType.emailAddress),
             _field(_phone, 'Phone', type: TextInputType.phone),
@@ -494,8 +446,6 @@ class _PaperApplicationScreenState extends State<PaperApplicationScreen> {
             const SizedBox(height: 12),
             _field(_experience, 'Experience', lines: 3),
             _field(_motivation, 'Motivation', lines: 3),
-            _field(_refName, 'Reference name'),
-            _field(_refContact, 'Reference email or phone'),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _age21,
