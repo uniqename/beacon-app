@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/mentor_application_service.dart';
+import 'secure_drive_screen.dart';
 
 const _orange = Color(0xFFF0562D);
 
@@ -87,6 +88,15 @@ class _MentorApplicationsScreenState extends State<MentorApplicationsScreen> {
         backgroundColor: _orange,
         foregroundColor: Colors.white,
         actions: [
+          if (_signedIn)
+            IconButton(
+              icon: const Icon(Icons.lock_outline),
+              tooltip: 'Secure drive',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SecureDriveScreen()),
+              ),
+            ),
           if (_signedIn)
             IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
           if (_signedIn)
